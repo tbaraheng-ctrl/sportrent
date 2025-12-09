@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืม-คืน อุปกรณ์กีฬา โรงเรียนนราสิกขาลัย</title>
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- QR Code Scanner & Generator -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- Export Libs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- html2canvas for Thai PDF support -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body { font-family: 'Prompt', sans-serif; background-color: #f3f4f6; }
+        .ns-blue { color: #002d62; }
+        .bg-ns-blue { background-color: #002d62; }
+        .bg-ns-yellow { background-color: #ffd700; }
+        .text-ns-yellow { color: #ffd700; }
+        
+        /* Loading Overlay */
+        #loadingOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.8); z-index: 9999;
+            display: none; align-items: center; justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- !!! สำคัญ: แก้ไข URL นี้เป็น Web App URL ของคุณ !!! -->
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx6mNxc8-VrdovpnxXGsJVu-jZmnoOVy6JrUoDND2WWUXe-f7VCkDkXewEfhGWsO5H6/exec"; 
+        
+        // ถ้าคุณยังไม่ได้ Deploy ให้ใส่ URL ชั่วคราวหรือปล่อยว่างไว้จะ Error
+        // ตัวอย่าง: const SCRIPT_URL = "https://script.google.com/macros/s/xxxx/exec";
+    </script>
+
+    <div id="loadingOverlay">
+        <div class="text-center">
+            <i class="fas fa-spinner fa-spin fa-3x text-blue-800"></i>
+            <p class="mt-2 text-blue-800 font-bold">กำลังโหลด...</p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="bg-ns-blue p-4 shadow-lg sticky top-0 z-50">
+        <div class="flex flex-col items-center justify-center text-white">
+            <img src="https://www.ns.ac.th/wp-content/uploads/2024/12/cropped-logo-sq.png" alt="Logo" class="w-20 h-20 mb-2">
+            <h1 class="text-xl font-bold text-center text-ns-yellow">ระบบยืม-คืน อุปกรณ์กีฬา</h1>
+            <h2 class="text-sm">ห้องพลศึกษา โรงเรียนนราสิกขาลัย</h2>
+        </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="flex justify-center bg-white shadow-sm mb-4">
+        <button onclick="switchTab('student')" id="btnTabStudent" class="flex-1 py-3 text-center border-b-4 border-ns-blue font-bold text-ns-blue">
+            <i class="fas fa-user-graduate mr-2"></i>นักเรียน
+        </button>
+        <button onclick="switchTab('teacher')" id="btnTabTeacher" class="flex-1 py-3 text-center border-b-4 border-transparent text-gray-500">
+            <i class="fas fa-chalkboard-teacher mr-2"></i>ครู
+        </button>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-4 pb-20 max-w-md md:max-w-4xl">
+
+        <!-- ================= STUDENT SECTION ================= -->
+        <div id="studentSection" class="max-w-md mx-auto">
+            
+            <!-- Step 1: Filter -->
+            <div id="studentFilter" class="bg-white p-4 rounded-lg shadow mb-4">
+                <h3 class="text-lg font-bold text-ns-blue mb-3 border-l-4 border-ns-yellow pl-2">เลือกห้องเรียน</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">ระดับชั้น</label>
+                        <select id="selLevel" class="w-full border rounded p-2 bg-gray-50">
+                            <option value="">เลือก</option>
+                            <option value="ม.1">ม.1</option>
+                            <option value="ม.2">ม.2</option>
+                            <option value="ม.3">ม.3</option>
+                            <option value="ม.4">ม.4</option>
+                            <option value="ม.5">ม.5</option>
+                            <option value="ม.6">ม.6</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">ห้อง</label>
+                        <select id="selRoom" class="w-full border rounded p-2 bg-gray-50">
+                            <option value="">เลือก</option>
+                            <option value="/1">/1</option>
+                            <option value="/2">/2</option>
+                            <option value="/3">/3</option>
+                            <option value="/4">/4</option>
+                            <option value="/5">/5</option>
+                            <option value="/6">/6</option>
+                            <option value="/7">/7</option>
+                        </select>
+                    </div>
+                </div>
+                <button onclick="fetchStudents()" class="w-full mt-4 bg-ns-blue text-white py-2 rounded-lg font-bold hover:bg-blue-900 transition">
+                    <i class="fas fa-search mr-2"></i>ค้นหารายชื่อ
+                </button>
+            </div>
+
+            <!-- Step 2: Student List -->
+            <div id="studentListContainer" class="hidden">
+                <h3 id="classTitle" class="text-lg font-bold text-gray-700 mb-2"></h3>
+                <div id="studentList" class="space-y-2">
+                    <!-- Dynamic List -->
+                </div>
+            </div>
+
+            <!-- Step 3: Student Dashboard -->
+            <div id="studentDashboard" class="hidden">
+                <div class="bg-white p-6 rounded-lg shadow-lg text-center mb-6 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-2 bg-ns-yellow"></div>
+                    <i class="fas fa-user-circle text-6xl text-gray-300 mb-3"></i>
+                    <h2 id="dashName" class="text-xl font-bold text-ns-blue"></h2>
+                    <p id="dashId" class="text-gray-500"></p>
+                    <p id="dashClass" class="text-ns-blue font-semibold"></p>
+                    
+                    <button onclick="resetStudent()" class="absolute top-4 right-4 text-red-500">
+                        <i class="fas fa-times-circle text-2xl"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <button onclick="openBorrowModal()" class="bg-green-500 text-white p-4 rounded-xl shadow-lg hover:bg-green-600 transition flex flex-col items-center">
+                        <i class="fas fa-hand-holding-heart text-3xl mb-2"></i>
+                        <span class="font-bold">ทำรายการยืม</span>
+                    </button>
+                    <button onclick="openReturnModal()" class="bg-orange-500 text-white p-4 rounded-xl shadow-lg hover:bg-orange-600 transition flex flex-col items-center">
+                        <i class="fas fa-undo-alt text-3xl mb-2"></i>
+                        <span class="font-bold">ทำรายการคืน</span>
+                    </button>
+                </div>
+
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <h3 class="font-bold text-gray-700 mb-3"><i class="fas fa-history mr-2"></i>ประวัติการยืม-คืนของฉัน</h3>
+                    <p class="text-xs text-gray-400 mb-2">* คลิกที่รายการเพื่อดูรายละเอียด</p>
+                    <div id="myHistoryList" class="text-sm">
+                        <!-- History Table -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TEACHER SECTION ================= -->
+        <div id="teacherSection" class="hidden">
+            
+            <!-- Login -->
+            <div id="teacherLogin" class="bg-white p-6 rounded-lg shadow-lg mt-10 max-w-md mx-auto">
+                <h3 class="text-xl font-bold text-center text-ns-blue mb-6">เข้าสู่ระบบครู</h3>
+                <div class="space-y-4">
+                    <div class="relative">
+                        <i class="fas fa-user absolute left-3 top-3.5 text-gray-400"></i>
+                        <input type="text" id="tUser" placeholder="ชื่อผู้ใช้" class="w-full border rounded-lg p-3 pl-10 focus:outline-none focus:border-ns-blue">
+                    </div>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-3 top-3.5 text-gray-400"></i>
+                        <input type="password" id="tPass" placeholder="รหัสผ่าน" class="w-full border rounded-lg p-3 pl-10 pr-10 focus:outline-none focus:border-ns-blue">
+                        <i id="eyeIcon" class="fas fa-eye absolute right-3 top-3.5 text-gray-400 cursor-pointer" onclick="toggleTeacherPass()"></i>
+                    </div>
+                    
+                    <!-- Remember Me Checkbox -->
+                    <div class="flex items-center">
+                        <input type="checkbox" id="rememberMe" class="w-4 h-4 text-ns-blue border-gray-300 rounded focus:ring-ns-blue">
+                        <label for="rememberMe" class="ml-2 text-sm text-gray-600">จำรหัสผ่าน</label>
+                    </div>
+
+                    <button onclick="teacherLogin()" class="w-full bg-ns-blue text-ns-yellow py-3 rounded-lg font-bold hover:bg-blue-900 transition">
+                        เข้าสู่ระบบ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Teacher Dashboard -->
+            <div id="teacherDashboard" class="hidden">
+                <div class="flex flex-col md:flex-row gap-4 mb-4">
+                    <div class="bg-white p-4 rounded-lg shadow flex-1 flex justify-between items-center">
+                        <div>
+                            <h2 id="tNameDisplay" class="font-bold text-ns-blue text-lg"></h2>
+                            <p class="text-xs text-gray-500">กลุ่มสาระฯ สุขศึกษาและพลศึกษา</p>
+                        </div>
+                        <button onclick="logoutTeacher()" class="text-red-500 text-sm border border-red-500 px-3 py-1 rounded hover:bg-red-50">ออก</button>
+                    </div>
+
+                    <!-- QR Code for Return (Modified with Edit Button & Name) -->
+                    <div class="bg-white p-4 rounded-lg shadow text-center md:w-1/3 relative">
+                        <!-- Edit Button (Updated Label) -->
+                        <button onclick="openChangeCredsModal()" class="absolute top-2 right-2 text-gray-600 hover:text-ns-blue transition flex items-center gap-1 bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded-full text-xs shadow-sm" title="เปลี่ยนรหัสผ่าน">
+                            <i class="fas fa-edit"></i> แก้ไขรหัสผ่าน
+                        </button>
+
+                        <div class="flex flex-col justify-center items-center mt-6">
+                            <h3 class="font-bold text-gray-700 mb-1 text-sm">QR Code สำหรับรับคืน</h3>
+                            <div id="qrcode" class="flex justify-center mb-1"></div>
+                            <!-- Added Teacher Name below QR -->
+                            <div id="qrTeacherName" class="mt-2 text-center text-ns-blue"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History Filters -->
+                <div class="bg-white p-4 rounded-lg shadow mb-4">
+                    <h3 class="font-bold text-ns-blue mb-3">ประวัติการยืม-คืนรวม</h3>
+                    <p class="text-xs text-gray-400 mb-2">ข้อมูลจากชีท: ประวัติการยืมคืน</p>
+                    
+                    <!-- Date Filters -->
+                    <div class="flex gap-2 mb-3 overflow-x-auto pb-2">
+                        <button onclick="loadTeacherHistory('today')" id="btnFilterToday" class="px-4 py-1 bg-blue-600 text-white rounded-full text-sm whitespace-nowrap shadow hover:bg-blue-700">วันนี้</button>
+                        <button onclick="loadTeacherHistory('yesterday')" id="btnFilterYest" class="px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300">เมื่อวาน</button>
+                        <button onclick="toggleCustomDate()" id="btnFilterCustom" class="px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300">กำหนดเอง</button>
+                    </div>
+
+                    <!-- Custom Date Inputs (Hidden by default) -->
+                    <div id="customDateFilter" class="hidden mb-3 bg-gray-50 p-2 rounded border max-w-sm">
+                        <div class="flex gap-2 items-center mb-2">
+                            <input type="date" id="filterStartDate" class="w-full border rounded p-1 text-sm text-gray-600">
+                            <span class="text-gray-400">-</span>
+                            <input type="date" id="filterEndDate" class="w-full border rounded p-1 text-sm text-gray-600">
+                        </div>
+                        <button onclick="loadTeacherHistory('custom')" class="w-full bg-ns-blue text-white py-1 rounded text-sm hover:bg-blue-800"><i class="fas fa-search mr-1"></i>ค้นหา</button>
+                    </div>
+                    
+                    <div class="flex gap-2 mb-3 max-w-sm">
+                        <button onclick="exportPDF()" class="flex-1 bg-red-100 text-red-700 py-2 rounded text-sm hover:bg-red-200 transition"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
+                        <button onclick="exportExcel()" class="flex-1 bg-green-100 text-green-700 py-2 rounded text-sm hover:bg-green-200 transition"><i class="fas fa-file-excel mr-1"></i> Excel</button>
+                    </div>
+
+                    <p class="text-xs text-gray-400 mb-2">* คลิกที่รายการเพื่อดูรายละเอียด</p>
+                    
+                    <!-- Table Container with ID for Capture -->
+                    <div id="tableToExport" class="bg-white p-1">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-gray-500 border-collapse" id="teacherHistoryTable">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-100 border-b-2 border-gray-200">
+                                    <tr>
+                                        <th class="px-4 py-3 text-center w-10">ลำดับ</th>
+                                        <th class="px-4 py-3 text-left">ชื่อ-สกุล</th>
+                                        <th class="px-4 py-3 text-center">ชั้น</th>
+                                        <th class="px-4 py-3 text-left">รายการยืม</th>
+                                        <th class="px-4 py-3 text-center whitespace-nowrap">วันเวลายืม</th>
+                                        <th class="px-4 py-3 text-center whitespace-nowrap">วันเวลาคืน</th>
+                                        <th class="px-4 py-3 text-center">สถานะ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    <!-- Data -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="fixed bottom-0 w-full bg-gray-800 text-white text-center p-2 text-xs z-40">
+        <p>พัฒนาโดย ครูมูฮัมหมัดตัซกีน บาราเฮง โรงเรียนนราสิกขาลัย 2568</p>
+    </footer>
+
+    <!-- ================= MODALS ================= -->
+    <!-- Borrow Modal (Same as before) -->
+    <div id="borrowModal" class="fixed inset-0 bg-black bg-opacity-90 z-[60] hidden overflow-y-auto">
+        <div class="bg-white m-4 p-4 rounded-lg min-h-[90vh] max-w-md mx-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-xl text-ns-blue">ทำรายการยืม</h3>
+                <button onclick="closeModal('borrowModal')" class="text-gray-500"><i class="fas fa-times text-2xl"></i></button>
+            </div>
+            
+            <p id="currentDate" class="text-center text-gray-500 mb-4 text-sm"></p>
+
+            <!-- Categories -->
+            <div class="flex gap-2 mb-4">
+                <button onclick="setCategory('sport')" id="btnCatSport" class="flex-1 py-2 rounded-lg border-2 border-ns-blue bg-ns-blue text-white font-bold transition">อุปกรณ์กีฬา</button>
+                <button onclick="setCategory('other')" id="btnCatOther" class="flex-1 py-2 rounded-lg border-2 border-gray-300 text-gray-500 font-bold transition">พัสดุอื่นๆ</button>
+            </div>
+
+            <!-- Sport Items -->
+            <div id="sportItems" class="grid grid-cols-3 gap-3 mb-6"></div>
+
+            <!-- Other Input -->
+            <div id="otherInput" class="hidden mb-6">
+                <label class="block text-sm font-bold text-gray-700 mb-2">ระบุชื่ออุปกรณ์</label>
+                <input type="text" id="txtOtherItem" class="w-full border-2 border-gray-300 p-3 rounded-lg focus:border-ns-blue outline-none" placeholder="เช่น กรวยยาง, เสื้อเอี๊ยม...">
+            </div>
+
+            <!-- Camera Section -->
+            <div class="mb-4 bg-gray-100 p-2 rounded-lg text-center">
+                <h4 class="text-sm font-bold mb-2">ถ่ายภาพยืนยัน</h4>
+                <div class="relative w-full h-48 bg-black rounded-lg overflow-hidden flex items-center justify-center mb-2">
+                    <video id="cameraVideo" class="absolute w-full h-full object-cover" autoplay playsinline></video>
+                    <canvas id="cameraCanvas" class="hidden absolute w-full h-full object-cover"></canvas>
+                    <button id="btnCapture" onclick="captureImage()" class="absolute bottom-2 bg-white rounded-full p-3 shadow-lg z-10">
+                        <i class="fas fa-camera text-xl"></i>
+                    </button>
+                    <button id="btnRetake" onclick="startCamera()" class="hidden absolute bottom-2 bg-yellow-400 rounded-full p-3 shadow-lg z-10">
+                        <i class="fas fa-redo text-xl"></i>
+                    </button>
+                </div>
+                <p id="imgStatus" class="text-xs text-red-500">กรุณาถ่ายภาพ</p>
+            </div>
+
+            <button onclick="confirmBorrow()" class="w-full bg-green-500 text-white py-3 rounded-lg font-bold text-lg shadow-lg hover:bg-green-600">
+                ยืนยันการยืม
+            </button>
+        </div>
+    </div>
+
+    <!-- Return Modal (QR Scanner) -->
+    <div id="returnModal" class="fixed inset-0 bg-black bg-opacity-95 z-[60] hidden flex flex-col justify-center items-center p-4">
+        <div class="bg-white w-full max-w-sm p-4 rounded-lg">
+            <h3 class="font-bold text-xl text-center mb-4">สแกน QR Code ครู</h3>
+            <div id="reader" class="w-full bg-gray-200 h-64 rounded-lg overflow-hidden mb-4 relative"></div>
+            <p class="text-xs text-center text-red-500 mb-4">* ต้องสแกน QR Code จากหน้าจอครูเท่านั้น</p>
+            <button onclick="closeReturnModal()" class="w-full bg-gray-300 text-gray-700 py-2 rounded-lg">ยกเลิก</button>
+        </div>
+    </div>
+
+    <!-- Change Creds Modal (NEW) -->
+    <div id="changeCredsModal" class="fixed inset-0 bg-black bg-opacity-90 z-[70] hidden flex justify-center items-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-lg p-6 shadow-xl">
+            <h3 class="text-xl font-bold text-ns-blue mb-4">เปลี่ยนชื่อผู้ใช้/รหัสผ่าน</h3>
+            <div class="space-y-3">
+                <input type="text" id="newUsername" placeholder="ชื่อผู้ใช้ใหม่" class="w-full border rounded p-2">
+                <input type="password" id="newPassword" placeholder="รหัสผ่านใหม่" class="w-full border rounded p-2">
+                <input type="password" id="confirmNewPassword" placeholder="ยืนยันรหัสผ่านใหม่" class="w-full border rounded p-2">
+                <hr class="my-2">
+                <p class="text-xs text-gray-500 mb-1">ยืนยันรหัสผ่านเดิมเพื่อบันทึก:</p>
+                <input type="password" id="oldPasswordConfirm" placeholder="รหัสผ่านเดิม" class="w-full border rounded p-2 bg-gray-50">
+                
+                <div class="flex gap-2 mt-4">
+                    <button onclick="closeModal('changeCredsModal')" class="flex-1 bg-gray-300 text-gray-700 py-2 rounded">ยกเลิก</button>
+                    <button onclick="confirmChangeCreds()" class="flex-1 bg-green-600 text-white py-2 rounded">บันทึก</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Detail Modal -->
+    <div id="historyDetailModal" class="fixed inset-0 bg-black bg-opacity-90 z-[70] hidden flex justify-center items-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-lg overflow-hidden shadow-2xl">
+            <div class="bg-ns-blue p-4 flex justify-between items-center text-white">
+                <h3 class="font-bold text-lg">รายละเอียดการยืม</h3>
+                <button onclick="closeModal('historyDetailModal')" class="text-white hover:text-gray-300"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-3">
+                <div class="flex justify-center mb-4">
+                    <img id="detailImage" src="" alt="Evidence" class="w-full h-48 object-cover rounded-lg bg-gray-200 border">
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm border-b pb-2">
+                    <span class="font-bold text-gray-500">ชื่อ-สกุล</span>
+                    <span id="detailName" class="col-span-2 text-gray-800"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm border-b pb-2">
+                    <span class="font-bold text-gray-500">ชั้น</span>
+                    <span id="detailClass" class="col-span-2 text-gray-800"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm border-b pb-2">
+                    <span class="font-bold text-gray-500">รายการ</span>
+                    <span id="detailItem" class="col-span-2 text-ns-blue font-bold"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm border-b pb-2">
+                    <span class="font-bold text-gray-500">วันที่ยืม</span>
+                    <span id="detailBorrow" class="col-span-2 text-gray-800"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-sm">
+                    <span class="font-bold text-gray-500">วันที่คืน</span>
+                    <span id="detailReturn" class="col-span-2 text-gray-800"></span>
+                </div>
+                <button onclick="closeModal('historyDetailModal')" class="w-full mt-4 bg-gray-200 text-gray-700 py-2 rounded-lg font-bold">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let currentTab = 'student';
+        let currentUser = null; 
+        let currentTeacher = null; // Stores {name, id, username}
+        let selectedItem = '';
+        let selectedCategory = 'sport';
+        let hasImage = false;
+        
+        let html5QrCode = null;
+        let myHistoryData = []; 
+        let teacherHistoryData = []; 
+        let currentFilterState = { type: 'today' }; 
+
+        const sports = [
+            { name: 'ฟุตบอล', icon: 'fa-futbol' },
+            { name: 'ฟุตซอล', icon: 'fa-futbol text-green-600' }, 
+            { name: 'แฮนด์บอล', icon: 'fa-baseball-ball' }, 
+            { name: 'วอลเลย์บอล', icon: 'fa-volleyball-ball' },
+            { name: 'ตะกร้อ', icon: 'fa-circle-notch' }, 
+            { name: 'บาสเก็ตบอล', icon: 'fa-basketball-ball' },
+            { name: 'แชร์บอล', icon: 'fa-shopping-basket' }, 
+            { name: 'เปตอง', icon: 'fa-bowling-ball' },
+            { name: 'แบดมินตัน', icon: 'fa-table-tennis' } 
+        ];
+
+        // --- Core Functions ---
+        function switchTab(tab) {
+            currentTab = tab;
+            document.getElementById('btnTabStudent').classList.toggle('border-ns-blue', tab === 'student');
+            document.getElementById('btnTabStudent').classList.toggle('text-ns-blue', tab === 'student');
+            document.getElementById('btnTabTeacher').classList.toggle('border-ns-blue', tab === 'teacher');
+            document.getElementById('btnTabTeacher').classList.toggle('text-ns-blue', tab === 'teacher');
+            
+            document.getElementById('studentSection').classList.toggle('hidden', tab !== 'student');
+            document.getElementById('teacherSection').classList.toggle('hidden', tab !== 'teacher');
+
+            if(tab === 'teacher') {
+                checkRememberedTeacher();
+            }
+        }
+
+        function checkRememberedTeacher() {
+            const savedUser = localStorage.getItem('ns_t_user');
+            const savedPass = localStorage.getItem('ns_t_pass');
+            if(savedUser && savedPass) {
+                document.getElementById('tUser').value = savedUser;
+                document.getElementById('tPass').value = savedPass;
+                document.getElementById('rememberMe').checked = true;
+            }
+        }
+
+        // --- JSONP API Call ---
+        function callGAS(action, params, callbackSuccess) {
+            if(SCRIPT_URL.includes("YOUR_GOOGLE_SCRIPT")) {
+                Swal.fire('Error', 'กรุณาใส่ URL ของ Google Apps Script ในโค้ด HTML', 'error');
+                return;
+            }
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            const callbackName = 'cb_' + new Date().getTime();
+            window[callbackName] = function(response) {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                delete window[callbackName];
+                document.body.removeChild(script);
+                callbackSuccess(response);
+            };
+            let query = `?action=${action}&callback=${callbackName}`;
+            for (let key in params) {
+                query += `&${key}=${encodeURIComponent(params[key])}`;
+            }
+            const script = document.createElement('script');
+            script.src = SCRIPT_URL + query;
+            script.onerror = () => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                Swal.fire('Error', 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้', 'error');
+            };
+            document.body.appendChild(script);
+        }
+
+        // --- Student Logic ---
+        function fetchStudents() {
+            const level = document.getElementById('selLevel').value;
+            const room = document.getElementById('selRoom').value;
+            if(!level || !room) {
+                Swal.fire('แจ้งเตือน', 'กรุณาเลือกระดับชั้นและห้อง', 'warning');
+                return;
+            }
+            callGAS('getStudents', { level, room }, (res) => {
+                if(res.status === 'success') {
+                    const list = document.getElementById('studentList');
+                    list.innerHTML = '';
+                    document.getElementById('classTitle').innerText = `รายชื่อนักเรียน ${level}${room}`;
+                    if(res.data.length === 0) {
+                        list.innerHTML = '<p class="text-gray-400 text-center">ไม่พบรายชื่อ</p>';
+                    } else {
+                        res.data.forEach(s => {
+                            const div = document.createElement('div');
+                            div.className = 'bg-white p-3 rounded shadow flex justify-between items-center cursor-pointer hover:bg-blue-50';
+                            div.innerHTML = `<span>${s.id}</span><span class="font-bold">${s.name}</span>`;
+                            div.onclick = () => selectStudent(s);
+                            list.appendChild(div);
+                        });
+                    }
+                    document.getElementById('studentListContainer').classList.remove('hidden');
+                    document.getElementById('studentFilter').classList.add('hidden');
+                }
+            });
+        }
+
+        function selectStudent(student) {
+            currentUser = student;
+            document.getElementById('studentListContainer').classList.add('hidden');
+            document.getElementById('studentDashboard').classList.remove('hidden');
+            document.getElementById('dashName').innerText = student.name;
+            document.getElementById('dashId').innerText = `ID: ${student.id}`;
+            document.getElementById('dashClass').innerText = `ชั้น ${student.class}`;
+            loadMyHistory();
+        }
+
+        function resetStudent() {
+            currentUser = null;
+            document.getElementById('studentDashboard').classList.add('hidden');
+            document.getElementById('studentFilter').classList.remove('hidden');
+            document.getElementById('selLevel').value = '';
+            document.getElementById('selRoom').value = '';
+        }
+
+        function formatDateTime(dateStr) {
+            if (!dateStr || dateStr === 'ยังไม่คืน' || dateStr === '') return '-';
+            let dateObj;
+            const dmyRegex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s(\d{1,2}):(\d{1,2})(?::\d{1,2})?)?$/;
+            const match = String(dateStr).match(dmyRegex);
+            if (match) {
+                const day = parseInt(match[1], 10);
+                const month = parseInt(match[2], 10) - 1; 
+                const year = parseInt(match[3], 10);
+                const hour = match[4] ? parseInt(match[4], 10) : 0;
+                const min = match[5] ? parseInt(match[5], 10) : 0;
+                dateObj = new Date(year, month, day, hour, min);
+            } else {
+                dateObj = new Date(dateStr);
+            }
+            if (isNaN(dateObj.getTime())) return dateStr; 
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const yyyy = String(dateObj.getFullYear()); 
+            const hh = String(dateObj.getHours()).padStart(2, '0');
+            const minStr = String(dateObj.getMinutes()).padStart(2, '0');
+            return `${dd}/${mm}/${yyyy} (${hh}:${minStr})`;
+        }
+
+        function loadMyHistory() {
+            callGAS('getStudentHistory', { studentId: currentUser.id }, (res) => {
+                const container = document.getElementById('myHistoryList');
+                if(res.status === 'success' && res.data.length > 0) {
+                    myHistoryData = res.data; 
+                    let html = `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm whitespace-nowrap">
+                                <thead>
+                                    <tr class="text-gray-500 border-b bg-gray-50">
+                                        <th class="p-2">ลำดับ</th>
+                                        <th class="p-2">รายการ</th>
+                                        <th class="p-2">วันเวลายืม</th>
+                                        <th class="p-2">วันเวลาคืน</th>
+                                        <th class="p-2">สถานะ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>`;
+                    
+                    res.data.forEach((h, index) => {
+                        const isReturned = h.returnDate !== 'ยังไม่คืน' && h.returnDate !== '';
+                        const statusText = isReturned ? 'คืนแล้ว' : 'ค้างส่ง';
+                        const statusClass = isReturned ? 'text-green-600 bg-green-100 px-2 py-1 rounded-full text-xs font-bold' : 'text-red-600 bg-red-100 px-2 py-1 rounded-full text-xs font-bold';
+                        
+                        const borrowDisplay = formatDateTime(h.borrowDate);
+                        const returnDisplay = isReturned ? formatDateTime(h.returnDate) : '-';
+
+                        html += `
+                            <tr class="border-b hover:bg-gray-50 cursor-pointer" onclick="showHistoryDetail('student', ${index})">
+                                <td class="p-2 text-center text-gray-400">${index + 1}</td>
+                                <td class="p-2 font-medium text-ns-blue">${h.item}</td>
+                                <td class="p-2">${borrowDisplay}</td>
+                                <td class="p-2">${returnDisplay}</td>
+                                <td class="p-2"><span class="${statusClass}">${statusText}</span></td>
+                            </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = '<div class="text-center p-4 text-gray-400"><i class="fas fa-box-open text-4xl mb-2"></i><p>ยังไม่มีประวัติการยืม</p></div>';
+                }
+            });
+        }
+
+        function showHistoryDetail(source, index) {
+            let data, name, className;
+            if (source === 'student') {
+                data = myHistoryData[index];
+                name = currentUser.name;
+                className = currentUser.class;
+            } else {
+                data = teacherHistoryData[index];
+                name = data.name;
+                className = data.class;
+            }
+            if(!data) return;
+            document.getElementById('detailName').innerText = name;
+            document.getElementById('detailClass').innerText = className;
+            document.getElementById('detailItem').innerText = data.item;
+            document.getElementById('detailBorrow').innerText = formatDateTime(data.borrowDate);
+            document.getElementById('detailReturn').innerText = formatDateTime(data.returnDate);
+            const imgEl = document.getElementById('detailImage');
+            if(data.image && data.image.startsWith('data:image')) {
+                imgEl.src = data.image;
+                imgEl.classList.remove('hidden');
+            } else {
+                imgEl.src = 'https://via.placeholder.com/300x200?text=No+Image';
+            }
+            document.getElementById('historyDetailModal').classList.remove('hidden');
+        }
+
+        function openBorrowModal() {
+            document.getElementById('borrowModal').classList.remove('hidden');
+            document.getElementById('currentDate').innerText = new Date().toLocaleString('th-TH');
+            renderSports();
+            startCamera();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            if(id === 'borrowModal') stopCamera();
+        }
+
+        // --- NEW: Change Creds Functions ---
+        function openChangeCredsModal() {
+            // Fill current username if possible, or leave blank
+            document.getElementById('newUsername').value = document.getElementById('tUser').value; 
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmNewPassword').value = '';
+            document.getElementById('oldPasswordConfirm').value = '';
+            document.getElementById('changeCredsModal').classList.remove('hidden');
+        }
+
+        function confirmChangeCreds() {
+            const newUser = document.getElementById('newUsername').value;
+            const newPass = document.getElementById('newPassword').value;
+            const confPass = document.getElementById('confirmNewPassword').value;
+            const oldPass = document.getElementById('oldPasswordConfirm').value;
+            const oldUser = document.getElementById('tUser').value; // Current logged in user
+
+            if(!newUser || !newPass || !confPass || !oldPass) {
+                Swal.fire('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบถ้วน', 'warning');
+                return;
+            }
+            if(newPass !== confPass) {
+                Swal.fire('แจ้งเตือน', 'รหัสผ่านใหม่ไม่ตรงกัน', 'warning');
+                return;
+            }
+
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            
+            // Use POST because it involves password
+            const formData = new FormData();
+            formData.append('action', 'changeTeacherCreds');
+            formData.append('oldUser', oldUser);
+            formData.append('oldPass', oldPass);
+            formData.append('newUser', newUser);
+            formData.append('newPass', newPass);
+
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(res => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                if(res.status === 'success') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'สำเร็จ',
+                        text: res.message,
+                    }).then(() => {
+                        // Logout to force re-login
+                        closeModal('changeCredsModal');
+                        logoutTeacher();
+                        // Clear remember me if any
+                        localStorage.removeItem('ns_t_user');
+                        localStorage.removeItem('ns_t_pass');
+                        document.getElementById('rememberMe').checked = false;
+                    });
+                } else {
+                    Swal.fire('ผิดพลาด', res.message, 'error');
+                }
+            })
+            .catch(err => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                console.error(err);
+                Swal.fire('Error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ', 'error');
+            });
+        }
+
+        function setCategory(cat) {
+            selectedCategory = cat;
+            const btnSport = document.getElementById('btnCatSport');
+            const btnOther = document.getElementById('btnCatOther');
+            const divSport = document.getElementById('sportItems');
+            const divOther = document.getElementById('otherInput');
+            if (cat === 'sport') {
+                btnSport.className = "flex-1 py-2 rounded-lg border-2 border-ns-blue bg-ns-blue text-white font-bold transition";
+                btnOther.className = "flex-1 py-2 rounded-lg border-2 border-gray-300 text-gray-500 font-bold transition";
+                divSport.classList.remove('hidden');
+                divOther.classList.add('hidden');
+            } else {
+                btnSport.className = "flex-1 py-2 rounded-lg border-2 border-gray-300 text-gray-500 font-bold transition";
+                btnOther.className = "flex-1 py-2 rounded-lg border-2 border-green-600 bg-green-600 text-white font-bold transition";
+                divSport.classList.add('hidden');
+                divOther.classList.remove('hidden');
+                selectedItem = '';
+            }
+        }
+
+        function renderSports() {
+            const container = document.getElementById('sportItems');
+            container.innerHTML = '';
+            sports.forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = `flex flex-col items-center justify-center p-2 rounded-lg border hover:bg-blue-50 ${selectedItem === s.name ? 'border-ns-blue bg-blue-100 ring-2 ring-ns-blue' : 'border-gray-200'}`;
+                btn.innerHTML = `<i class="fas ${s.icon} text-2xl mb-1 text-ns-blue"></i><span class="text-xs">${s.name}</span>`;
+                btn.onclick = () => {
+                    selectedItem = s.name;
+                    renderSports(); 
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        let stream = null;
+        async function startCamera() {
+            hasImage = false;
+            document.getElementById('imgStatus').innerText = "กรุณาถ่ายภาพ";
+            document.getElementById('imgStatus').className = "text-xs text-red-500";
+            document.getElementById('cameraVideo').classList.remove('hidden');
+            document.getElementById('cameraCanvas').classList.add('hidden');
+            document.getElementById('btnCapture').classList.remove('hidden');
+            document.getElementById('btnRetake').classList.add('hidden');
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                document.getElementById('cameraVideo').srcObject = stream;
+            } catch (err) {
+                console.error("Camera Error", err);
+                Swal.fire('กล้องผิดพลาด', 'ไม่สามารถเปิดกล้องได้', 'error');
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+        }
+
+        function captureImage() {
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('cameraCanvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 400; 
+            canvas.height = (video.videoHeight / video.videoWidth) * 400;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            video.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            document.getElementById('btnCapture').classList.add('hidden');
+            document.getElementById('btnRetake').classList.remove('hidden');
+            hasImage = true;
+            document.getElementById('imgStatus').innerText = "บันทึกภาพแล้ว";
+            document.getElementById('imgStatus').className = "text-xs text-green-500 font-bold";
+        }
+
+        function confirmBorrow() {
+            let itemToBorrow = selectedCategory === 'sport' ? selectedItem : document.getElementById('txtOtherItem').value;
+            if(!itemToBorrow) {
+                Swal.fire('แจ้งเตือน', 'กรุณาเลือกหรือระบุอุปกรณ์', 'warning');
+                return;
+            }
+            if(!hasImage) {
+                Swal.fire('แจ้งเตือน', 'กรุณาถ่ายภาพยืนยัน', 'warning');
+                return;
+            }
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            const imageData = document.getElementById('cameraCanvas').toDataURL('image/jpeg', 0.6); 
+            const formData = new FormData();
+            formData.append('action', 'borrowItem');
+            formData.append('studentId', currentUser.id);
+            formData.append('studentName', currentUser.name);
+            formData.append('studentClass', currentUser.class);
+            formData.append('itemName', itemToBorrow);
+            formData.append('category', selectedCategory);
+            formData.append('image', imageData);
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(res => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                if(res.status === 'success') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'บันทึกสำเร็จ',
+                        text: 'ทำรายการยืมเรียบร้อยแล้ว',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                    closeModal('borrowModal');
+                    loadMyHistory();
+                } else {
+                    Swal.fire('ผิดพลาด', res.message || 'เกิดข้อผิดพลาด', 'error');
+                }
+            })
+            .catch(err => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+                console.error(err);
+                Swal.fire('แจ้งเตือน', 'การส่งข้อมูลมีปัญหา (อาจเกิดจากขนาดรูปภาพ)', 'error');
+            });
+        }
+
+        function openReturnModal() {
+            document.getElementById('returnModal').classList.remove('hidden');
+            startScanner();
+        }
+
+        async function closeReturnModal() {
+            document.getElementById('returnModal').classList.add('hidden');
+            if (html5QrCode) {
+                try {
+                    if(html5QrCode.isScanning) {
+                        await html5QrCode.stop();
+                    }
+                    html5QrCode.clear();
+                } catch(e) { console.error("Scanner Stop Error", e); }
+                html5QrCode = null;
+            }
+        }
+
+        async function startScanner() {
+            if (html5QrCode) {
+                try { await html5QrCode.stop(); } catch(e){}
+                try { await html5QrCode.clear(); } catch(e){}
+            }
+            html5QrCode = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            try {
+                await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+            } catch (err) {
+                console.error("Start Error", err);
+                Swal.fire('ไม่สามารถเปิดกล้องได้', 'กรุณาอนุญาตให้ใช้กล้อง หรือลองใหม่อีกครั้ง', 'error');
+                closeReturnModal();
+            }
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if(decodedText.startsWith("TEACHER_")) {
+                if(html5QrCode) {
+                    html5QrCode.stop().then(() => {
+                         html5QrCode.clear();
+                         html5QrCode = null;
+                    }).catch(err => console.error(err));
+                }
+                document.getElementById('returnModal').classList.add('hidden');
+                const teacherInfo = decodedText.split('_'); 
+                const teacherName = teacherInfo[2] || ("ครู (รหัส " + teacherInfo[1] + ")");
+                callGAS('returnItem', {
+                    studentId: currentUser.id,
+                    teacherName: teacherName
+                }, (res) => {
+                    if(res.status === 'success') {
+                        Swal.fire('สำเร็จ', `คืนอุปกรณ์เรียบร้อย (รับคืนโดย ${teacherName})`, 'success');
+                        loadMyHistory();
+                    } else {
+                        Swal.fire('ผิดพลาด', res.message, 'error');
+                    }
+                });
+            }
+        }
+
+        function toggleTeacherPass() {
+            const passInput = document.getElementById('tPass');
+            const icon = document.getElementById('eyeIcon');
+            if (passInput.type === "password") {
+                passInput.type = "text";
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                passInput.type = "password";
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        function teacherLogin() {
+            const u = document.getElementById('tUser').value;
+            const p = document.getElementById('tPass').value;
+            const remember = document.getElementById('rememberMe').checked;
+
+            callGAS('loginTeacher', { username: u, password: p }, (res) => {
+                if(res.status === 'success') {
+                    if(remember) {
+                        localStorage.setItem('ns_t_user', u);
+                        localStorage.setItem('ns_t_pass', p);
+                    } else {
+                        localStorage.removeItem('ns_t_user');
+                        localStorage.removeItem('ns_t_pass');
+                    }
+
+                    currentTeacher = {
+                        name: res.data.name,
+                        id: res.data.id,
+                        username: u // Store username locally for change creds reference
+                    };
+                    document.getElementById('teacherLogin').classList.add('hidden');
+                    document.getElementById('teacherDashboard').classList.remove('hidden');
+                    document.getElementById('tNameDisplay').innerText = currentTeacher.name;
+                    generateTeacherQR();
+                    loadTeacherHistory('today');
+                } else {
+                    Swal.fire('เข้าสู่ระบบล้มเหลว', res.message, 'error');
+                }
+            });
+        }
+
+        function logoutTeacher() {
+            currentTeacher = null;
+            document.getElementById('teacherDashboard').classList.add('hidden');
+            document.getElementById('teacherLogin').classList.remove('hidden');
+            // Check if remember me was active, if not clear fields
+            if(!document.getElementById('rememberMe').checked) {
+                document.getElementById('tUser').value = '';
+                document.getElementById('tPass').value = '';
+            }
+            document.getElementById('qrcode').innerHTML = '';
+        }
+
+        function generateTeacherQR() {
+            let tId = currentTeacher.id || "";
+            const qrData = `TEACHER_${tId}`;
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = ''; 
+            
+            // New: Display both Name and ID to be clear
+            document.getElementById('qrTeacherName').innerHTML = `<span class="font-bold text-lg">${currentTeacher.name}</span><br><span class="text-sm text-gray-500">รหัส: ${currentTeacher.id}</span>`;
+
+            try {
+                new QRCode(qrContainer, {
+                    text: qrData,
+                    width: 128,
+                    height: 128,
+                    correctLevel: QRCode.CorrectLevel.L 
+                });
+            } catch (err) {
+                console.error("QR Generation Error:", err);
+                qrContainer.innerHTML = '<p class="text-red-500 text-xs">ไม่สามารถสร้าง QR Code ได้ (ข้อมูลยาวเกินไป)</p>';
+            }
+        }
+
+        function toggleCustomDate() {
+            const div = document.getElementById('customDateFilter');
+            const btn = document.getElementById('btnFilterCustom');
+            if (div.classList.contains('hidden')) {
+                div.classList.remove('hidden');
+                btn.classList.replace('bg-gray-200', 'bg-blue-600');
+                btn.classList.replace('text-gray-700', 'text-white');
+                document.getElementById('btnFilterToday').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+                document.getElementById('btnFilterYest').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+            } else {
+                div.classList.add('hidden');
+                btn.classList.replace('bg-blue-600', 'bg-gray-200');
+                btn.classList.replace('text-white', 'text-gray-700');
+            }
+        }
+
+        function loadTeacherHistory(filter) {
+            let params = { filter: filter };
+            currentFilterState = { type: filter }; // Track state
+
+            if(filter === 'today') {
+                document.getElementById('btnFilterToday').className = "px-4 py-1 bg-blue-600 text-white rounded-full text-sm whitespace-nowrap shadow";
+                document.getElementById('btnFilterYest').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+                document.getElementById('btnFilterCustom').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+                document.getElementById('customDateFilter').classList.add('hidden');
+            } else if(filter === 'yesterday') {
+                document.getElementById('btnFilterToday').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+                document.getElementById('btnFilterYest').className = "px-4 py-1 bg-blue-600 text-white rounded-full text-sm whitespace-nowrap shadow";
+                document.getElementById('btnFilterCustom').className = "px-4 py-1 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap hover:bg-gray-300";
+                document.getElementById('customDateFilter').classList.add('hidden');
+            } else if(filter === 'custom') {
+                 const start = document.getElementById('filterStartDate').value;
+                 const end = document.getElementById('filterEndDate').value;
+                 if(!start || !end) {
+                     Swal.fire('แจ้งเตือน', 'กรุณาระบุวันที่เริ่มต้นและสิ้นสุด', 'warning');
+                     return;
+                 }
+                 params.start = start;
+                 params.end = end;
+                 currentFilterState.start = start;
+                 currentFilterState.end = end;
+            }
+
+            callGAS('getTeacherHistory', params, (res) => {
+                const tbody = document.querySelector('#teacherHistoryTable tbody');
+                tbody.innerHTML = '';
+                if(res.status === 'success' && res.data.length > 0) {
+                    teacherHistoryData = res.data; 
+                    res.data.forEach((row, index) => {
+                        const isReturned = row.returnDate !== 'ยังไม่คืน' && row.returnDate !== '';
+                        const statusText = isReturned ? 'คืนแล้ว' : 'ค้างส่ง';
+                        const statusClass = isReturned ? 'text-green-600 bg-green-100 px-2 py-1 rounded-full text-xs font-bold' : 'text-red-600 bg-red-100 px-2 py-1 rounded-full text-xs font-bold';
+
+                        const tr = document.createElement('tr');
+                        tr.className = "bg-white border-b hover:bg-gray-50 cursor-pointer";
+                        tr.onclick = () => showHistoryDetail('teacher', index);
+                        tr.innerHTML = `
+                            <td class="px-4 py-3 text-center border-b">${index + 1}</td>
+                            <td class="px-4 py-3 border-b text-gray-900 font-medium">${row.name}</td>
+                            <td class="px-4 py-3 text-center border-b">${row.class}</td>
+                            <td class="px-4 py-3 border-b">${row.item}</td>
+                            <td class="px-4 py-3 text-center border-b text-xs whitespace-nowrap">${formatDateTime(row.borrowDate)}</td>
+                            <td class="px-4 py-3 text-center border-b text-xs whitespace-nowrap">${formatDateTime(row.returnDate)}</td>
+                            <td class="px-4 py-3 text-center border-b"><span class="${statusClass}">${statusText}</span></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4">ไม่พบข้อมูล</td></tr>';
+                }
+            });
+        }
+
+        async function exportPDF() {
+            // Use html2canvas to capture a formatted report
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            
+            // 1. Prepare Data for Header
+            const printDate = new Date().toLocaleString('th-TH', { dateStyle: 'long', timeStyle: 'short' });
+            const reporter = currentTeacher ? currentTeacher.name : 'เจ้าหน้าที่';
+            
+            let rangeText = '';
+            if(currentFilterState.type === 'today') {
+                rangeText = `วันที่ ${new Date().toLocaleDateString('th-TH', { dateStyle: 'long' })}`;
+            } else if (currentFilterState.type === 'yesterday') {
+                const y = new Date(); y.setDate(y.getDate()-1);
+                rangeText = `วันที่ ${y.toLocaleDateString('th-TH', { dateStyle: 'long' })}`;
+            } else if (currentFilterState.type === 'custom') {
+                const s = new Date(currentFilterState.start).toLocaleDateString('th-TH', { dateStyle: 'long' });
+                const e = new Date(currentFilterState.end).toLocaleDateString('th-TH', { dateStyle: 'long' });
+                rangeText = `ระหว่างวันที่ ${s} ถึง ${e}`;
+            } else {
+                rangeText = 'ข้อมูลทั้งหมด';
+            }
+
+            // 2. Create Temporary HTML Structure for PDF
+            const reportContainer = document.createElement('div');
+            reportContainer.id = 'pdf-report';
+            // A4 Size approx in screen pixels for decent quality (210mm x 297mm)
+            // Using a fixed width ensures consistency
+            reportContainer.style.width = '210mm'; 
+            reportContainer.style.minHeight = '297mm';
+            reportContainer.style.padding = '20mm';
+            reportContainer.style.backgroundColor = 'white';
+            reportContainer.style.position = 'absolute';
+            reportContainer.style.top = '-9999px';
+            reportContainer.style.left = '0';
+            reportContainer.style.fontFamily = "'Prompt', sans-serif";
+            reportContainer.style.boxSizing = 'border-box';
+
+            // Clone Table to insert into report
+            const originalTable = document.getElementById('teacherHistoryTable');
+            const tableClone = originalTable.cloneNode(true);
+            
+            // Style the cloned table for print
+            tableClone.style.width = '100%';
+            tableClone.style.borderCollapse = 'collapse';
+            tableClone.style.fontSize = '12px';
+            tableClone.style.marginTop = '20px';
+            
+            // Header Styles
+            const ths = tableClone.querySelectorAll('th');
+            ths.forEach(th => {
+                th.style.backgroundColor = '#f3f4f6';
+                th.style.border = '1px solid #9ca3af'; // darker border for print
+                th.style.padding = '8px';
+                th.style.color = '#1f2937';
+                th.style.fontSize = '12px';
+            });
+            
+            // Cell Styles
+            const tds = tableClone.querySelectorAll('td');
+            tds.forEach(td => {
+                td.style.border = '1px solid #d1d5db';
+                td.style.padding = '8px';
+                td.style.fontSize = '12px';
+                td.style.color = '#000'; // Ensure black text
+            });
+
+            // Construct Report Content
+            reportContainer.innerHTML = `
+                <div style="text-align: center; margin-bottom: 25px;">
+                    <img src="https://www.ns.ac.th/wp-content/uploads/2024/12/cropped-logo-sq.png" style="width: 70px; height: 70px; margin-bottom: 10px; display: inline-block;">
+                    <h1 style="font-size: 22px; font-weight: bold; margin: 0; color: #000; line-height: 1.4;">รายงานการยืม-คืนอุปกรณ์</h1>
+                    <h2 style="font-size: 16px; margin: 5px 0 0 0; color: #333; font-weight: normal;">ห้องพลศึกษา โรงเรียนนราสิกขาลัย</h2>
+                </div>
+                
+                <div style="margin-bottom: 20px; font-size: 14px; color: #000; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 10px;">
+                    <div style="text-align: left;">
+                        <p style="margin: 3px 0;"><strong>ช่วงเวลาที่รายงาน:</strong> ${rangeText}</p>
+                        <p style="margin: 3px 0;"><strong>ผู้รายงาน:</strong> ${reporter}</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="margin: 3px 0;"><strong>วันที่พิมพ์:</strong> ${printDate}</p>
+                    </div>
+                </div>
+            `;
+            
+            // Append table
+            reportContainer.appendChild(tableClone);
+            
+            // Append Signature Footer
+            const footer = document.createElement('div');
+            footer.innerHTML = `
+                <div style="margin-top: 60px; display: flex; justify-content: flex-end;">
+                    <div style="text-align: center; width: 250px;">
+                        <p style="margin-bottom: 30px;">ลงชื่อ .......................................................</p>
+                        <p style="margin: 5px 0;">(${reporter})</p>
+                        <p style="margin: 5px 0;">ผู้รับผิดชอบ</p>
+                    </div>
+                </div>
+            `;
+            reportContainer.appendChild(footer);
+
+            // Add to DOM to render
+            document.body.appendChild(reportContainer);
+            
+            try {
+                // Wait a moment for DOM to settle (sometimes images need a tick)
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                const canvas = await html2canvas(reportContainer, { 
+                    scale: 2, // Higher scale for crisp text
+                    useCORS: true, // Needed for external images
+                    logging: false
+                });
+                
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                
+                // Create PDF (A4)
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                pdf.save('รายงานการยืมคืน_นราสิกขาลัย.pdf');
+                
+            } catch (err) {
+                console.error("PDF Export Error:", err);
+                Swal.fire('Error', 'ไม่สามารถสร้างไฟล์ PDF ได้', 'error');
+            } finally {
+                // Cleanup
+                document.body.removeChild(reportContainer);
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        }
+
+        function exportExcel() {
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.table_to_sheet(document.getElementById('teacherHistoryTable'));
+            XLSX.utils.book_append_sheet(wb, ws, "History");
+            XLSX.writeFile(wb, 'borrow-history.xlsx');
+        }
+    </script>
+</body>
+</html>
