@@ -92,6 +92,7 @@
                             <option value="ม.4">ม.4</option>
                             <option value="ม.5">ม.5</option>
                             <option value="ม.6">ม.6</option>
+                            <option value="ครู">ครู</option>
                         </select>
                     </div>
                     <div>
@@ -105,6 +106,7 @@
                             <option value="/5">/5</option>
                             <option value="/6">/6</option>
                             <option value="/7">/7</option>
+                            <option value="กลุ่มภาษาไทย">/7</option>
                         </select>
                     </div>
                 </div>
@@ -275,7 +277,7 @@
     </footer>
 
     <!-- ================= MODALS ================= -->
-    <!-- Borrow Modal (Same as before) -->
+    <!-- Borrow Modal -->
     <div id="borrowModal" class="fixed inset-0 bg-black bg-opacity-90 z-[60] hidden overflow-y-auto">
         <div class="bg-white m-4 p-4 rounded-lg min-h-[90vh] max-w-md mx-auto">
             <div class="flex justify-between items-center mb-4">
@@ -332,7 +334,7 @@
         </div>
     </div>
 
-    <!-- Change Creds Modal (NEW) -->
+    <!-- Change Creds Modal -->
     <div id="changeCredsModal" class="fixed inset-0 bg-black bg-opacity-90 z-[70] hidden flex justify-center items-center p-4">
         <div class="bg-white w-full max-w-sm rounded-lg p-6 shadow-xl">
             <h3 class="text-xl font-bold text-ns-blue mb-4">เปลี่ยนชื่อผู้ใช้/รหัสผ่าน</h3>
@@ -611,6 +613,19 @@
         }
 
         function openBorrowModal() {
+            // Check for outstanding items BEFORE opening modal
+            const hasOutstanding = myHistoryData.some(h => h.returnDate === 'ยังไม่คืน' || h.returnDate === '');
+            if(hasOutstanding) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ไม่สามารถทำรายการได้',
+                    text: 'คุณมีรายการค้างส่ง กรุณาคืนอุปกรณ์เดิมก่อน',
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'ตกลง'
+                });
+                return;
+            }
+
             document.getElementById('borrowModal').classList.remove('hidden');
             document.getElementById('currentDate').innerText = new Date().toLocaleString('th-TH');
             renderSports();
@@ -767,15 +782,32 @@
         }
 
         function confirmBorrow() {
+            // 1. Check for outstanding items (Double Check)
+            const hasOutstanding = myHistoryData.some(h => h.returnDate === 'ยังไม่คืน' || h.returnDate === '');
+            if(hasOutstanding) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'ไม่สามารถยืมได้',
+                    text: 'คุณมีรายการค้างส่ง กรุณาคืนอุปกรณ์เดิมก่อน',
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'ตกลง'
+                });
+                return;
+            }
+
+            // 2. Validate Inputs
             let itemToBorrow = selectedCategory === 'sport' ? selectedItem : document.getElementById('txtOtherItem').value;
             if(!itemToBorrow) {
                 Swal.fire('แจ้งเตือน', 'กรุณาเลือกหรือระบุอุปกรณ์', 'warning');
                 return;
             }
+
+            // 3. Validate Image
             if(!hasImage) {
                 Swal.fire('แจ้งเตือน', 'กรุณาถ่ายภาพยืนยัน', 'warning');
                 return;
             }
+
             document.getElementById('loadingOverlay').style.display = 'flex';
             const imageData = document.getElementById('cameraCanvas').toDataURL('image/jpeg', 0.6); 
             const formData = new FormData();
